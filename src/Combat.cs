@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace Killcraft
 {
+    using Duels;
+
     // ULTRAKILL's enemies become SkyCraft "actors": Minecraft spawns an invisible, hittable stand-in
     // for each, so swords, crits, sweeps, bows and tridents all work on them with vanilla code. Hits
     // come back as events and are applied through ULTRAKILL's own damage pipeline.
@@ -51,7 +53,7 @@ namespace Killcraft
         // active: enemies and loose arrows for Minecraft (Minecraft has V1). linked: what Killcraft's mod
         // reads (V1's skulls, destruction), also while ULTRAKILL has V1; following: ULTRAKILL has V1 in
         // the Nether and Minecraft's player only follows it.
-        private const int Reserved = 1 + 16;
+        private const int Reserved = 1 + 16 + Duel.Records;
 
         public static void Frame(bool active, bool linked, bool following, NewMovement nm)
         {
@@ -86,6 +88,7 @@ namespace Killcraft
                     Name = heldName,
                 };
                 count = Destruction.Publish(records, count);
+                count = Duel.Publish(records, count);
             }
             if (active && nm != null)
             {
@@ -199,6 +202,10 @@ namespace Killcraft
 
         private static string SafeName(EnemyIdentifier eid)
         {
+            if (Duel.IsRival(eid))
+            {
+                return Duel.TheirName;
+            }
             try
             {
                 return eid.FullName ?? eid.enemyType.ToString();
@@ -208,6 +215,9 @@ namespace Killcraft
                 return eid.enemyType.ToString();
             }
         }
+
+        // The other player's stand-in in Minecraft (a duel), for hits from it.
+        internal static uint StandInOf(EnemyIdentifier eid) => ids.TryGetValue(eid, out uint id) ? id : 0;
 
         private static uint IdFor(EnemyIdentifier eid)
         {
@@ -284,7 +294,14 @@ namespace Killcraft
                     }
                     if (byId.TryGetValue(e.FormId, out EnemyIdentifier eid) && eid != null && !eid.dead)
                     {
-                        Hit(eid, e);
+                        if (Duel.IsRival(eid))
+                        {
+                            Duel.SteveHit(e);  // (its health is in the other player's game)
+                        }
+                        else
+                        {
+                            Hit(eid, e);
+                        }
                     }
                     break;
                 case Proto.EvKcUltrakillMoves:
@@ -300,10 +317,14 @@ namespace Killcraft
                 case Proto.EvKcFollowerHurt:
                     // (Minecraft's damage is ULTRAKILL's / 5; ULTRAKILL's own hurt cooldown paces lava.)
                     // (Not while it's still on its way to V1: what hurts it there isn't where V1 is.)
-                    if (nm != null && !nm.dead && !Patches.OwnsPlayer && !FollowerAway && e.A > 0f)
+                    if (nm != null && !nm.dead && !Patches.OwnsPlayer && !FollowerAway && e.A > 0f && !Duel.InMatch)
                     {
                         nm.GetHurt(Mathf.Max(1, Mathf.RoundToInt(e.A * 5f)), true);
                     }
+                    break;
+                case Proto.EvKcDuelSelf:
+                case Proto.EvKcDuelRival:
+                    Duel.FromMinecraft(e);
                     break;
                 case Proto.EvKcHeldSelected:
                     HeldItems.Selected((int)e.A);
@@ -321,6 +342,17 @@ namespace Killcraft
                     Explode(Coords.ToUnity(e.A, e.B, e.C), e.D);
                     break;
                 case Proto.EvPlayerDied:
+                    // In a duel that's a round lost, not V1's death: Minecraft's new player waits (as for
+                    // Respawn) until the next round puts it at its start. (V1's follower dying is nothing.)
+                    if (Duel.InMatch)
+                    {
+                        if (!Duel.IAmV1)
+                        {
+                            OwnedDeath = Patches.OwnsPlayer;
+                            Duel.IDied("Steve was killed");
+                        }
+                        break;
+                    }
                     // Minecraft has V1 (Minecraft mode): a Minecraft death screen (Host, DeathScreen) is the
                     // death screen. V1 isn't killed too (ULTRAKILL's own death sequence and checkpoint
                     // restart over it was a glitchy back and forth); its Respawn restarts the checkpoint.

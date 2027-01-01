@@ -141,11 +141,23 @@ namespace Killcraft
             bool paused = options != null && options.paused;
             pausedNow = paused;
 
+            // A duel (V1 against Steve, with a friend): its connection, its match and its menu.
+            Duels.Duel.Frame(this, nm, inGame, loading, paused, haveMc && mcInWorld, mc);
+            bool dueling = Duels.Duel.InMatch;
+            // (A Steve who lost the last round is still lying there when it asks about a rematch.)
+            bool duelMenuAllowed = !loading && !ModeMenu.IsOpen && (inGame
+                ? !paused && !nm.dead && (dueling || (!Combat.OwnedDeath && !((Patches.OwnsPlayer || building) && Patches.McScreenOpen)))
+                : mainMenu);
+            Duels.DuelMenu.Frame(Pressed(DuelKey), duelMenuAllowed, inGame);
+            dueling = Duels.Duel.InMatch;  // (its menu has a button to leave)
+            Duels.DuelHud.Frame();
+
             // The toggle key opens the mode menu: Hybrid, Minecraft (Minecraft's player comes to V1 and
             // takes over) or plain ULTRAKILL (Minecraft's player waits where it is).
             bool mcScreenOwned = (Patches.OwnsPlayer || building) && Patches.McScreenOpen;
             bool togglePressed = ToggleKey();
-            bool menuAllowed = inGame && !paused && !mcScreenOwned && !loading && !nm.dead && !Combat.OwnedDeath;
+            // (In a duel the sides are the modes.)
+            bool menuAllowed = inGame && !paused && !mcScreenOwned && !loading && !nm.dead && !Combat.OwnedDeath && !dueling && !Duels.DuelMenu.IsOpen;
             if (ModeMenu.IsOpen)
             {
                 if (!menuAllowed)
@@ -174,7 +186,8 @@ namespace Killcraft
             // The build key (Hybrid): ULTRAKILL's guns and arm go away and Minecraft's hand and hotbar come
             // out, and back. Anything that takes V1 away (dying, a cutscene, a load, another mode) ends it.
             // (Combat.FollowerAway: last frame's, Minecraft's player still on its way to V1.)
-            bool keepBuilding = hybrid && mcDisabled && inGame && !loading && haveMc && mcInWorld && !nm.dead && nm.activated && !Combat.FollowerAway;
+            bool keepBuilding = hybrid && mcDisabled && inGame && !loading && haveMc && mcInWorld && !nm.dead && nm.activated && !Combat.FollowerAway
+                && !dueling && !Duels.DuelMenu.IsOpen;  // (an address being typed there isn't the build key)
             InputForward.BuildKey = BuildKey;
             InputForward.MenuKey = MenuKey;
             bool buildPressed = Pressed(BuildKey);
@@ -321,7 +334,7 @@ namespace Killcraft
                     Combat.OwnedDeath = false;
                     DeathScreen.Hide();
                 }
-                else
+                else if (!dueling)  // (the next round is the respawn: DuelPlace)
                 {
                     StatsManager stats = MonoSingleton.GetInstance(typeof(StatsManager)) as StatsManager;
                     if (!DeathScreen.IsOpen)
@@ -534,7 +547,8 @@ namespace Killcraft
             HurtZones.Frame(nm, controlled != null && nm != null && nm.rb != null && nm.rb.isKinematic && inGame && !loading);
             // (Also when ULTRAKILL has V1 — toggled off, dead: Minecraft's mobs and TNT carry on otherwise.)
             // (The mode menu stops the game too.)
-            FreezeMinecraft((paused || ModeMenu.IsOpen || DeathScreen.IsOpen) && inGame);
+            // (Never in a duel: the other player's game goes on.)
+            FreezeMinecraft((paused || ModeMenu.IsOpen || DeathScreen.IsOpen || Duels.DuelMenu.IsOpen) && inGame && !dueling);
             // The chat McCommand opens isn't a Minecraft screen the player has open: Esc still belongs to
             // ULTRAKILL's menu.
             Patches.McScreenOpen = screenOpen && !McCommand.Busy;
@@ -543,11 +557,13 @@ namespace Killcraft
             // where the player last stood, so a death is a short move. See McSave.)
             InputForward.UltrakillMoves = (ultrakillDrives || building) && !screenOpen;
             InputForward.Building = building;
-            InputForward.Frame(((controlled != null && puppet) || building) && !paused && !ModeMenu.IsOpen && !DeathScreen.IsOpen && !McCommand.Busy, screenOpen, Screen.width, Screen.height);
+            InputForward.Frame(((controlled != null && puppet) || building) && !paused && !ModeMenu.IsOpen && !DeathScreen.IsOpen && !McCommand.Busy
+                && !Duels.DuelMenu.IsOpen && !Duels.Duel.InputHeld, screenOpen, Screen.width, Screen.height);
             // (Also while Minecraft is on its way to V1, as through a Nether portal: no flash of ULTRAKILL's HUD.)
             HudHider.Frame(controlled != null, nm);
             // (Before Combat publishes the damage requests MobHits makes.)
-            MobHits.Frame(mcDisabled && inGame && !loading && haveMc && mcInWorld && !nm.dead, haveMc ? Coords.ToUnity(mc.X, mc.Y, mc.Z) : Vector3.zero);
+            // (Not in a duel: the only thing there is the other player's mannequin, whose hits go to them.)
+            MobHits.Frame(mcDisabled && inGame && !loading && haveMc && mcInWorld && !nm.dead && !dueling, haveMc ? Coords.ToUnity(mc.X, mc.Y, mc.Z) : Vector3.zero);
             // (Hybrid too: Minecraft's swords, bows, TNT and mobs hit ULTRAKILL's enemies.)
             Combat.Frame(alive && inGame && mcInWorld && (!mcDisabled || hybrid), inGame && haveMc && mcInWorld, netherFree, nm);
             while (Link.PopEvent(out McEvent e))
@@ -966,7 +982,9 @@ namespace Killcraft
             pitch = Coords.PitchToMc(Mathf.Asin(Mathf.Clamp(aim.y, -1f, 1f)) * Mathf.Rad2Deg);
         }
 
-        private UnityEngine.InputSystem.Key buildKey, menuKey;
+        private UnityEngine.InputSystem.Key buildKey, menuKey, duelKey;
+
+        internal UnityEngine.InputSystem.Key DuelKey => ConfigKey(ref duelKey, Plugin.DuelKey.Value, UnityEngine.InputSystem.Key.F10);
 
         internal UnityEngine.InputSystem.Key BuildKey => ConfigKey(ref buildKey, Plugin.BuildKey.Value, UnityEngine.InputSystem.Key.X);
 
@@ -1137,6 +1155,49 @@ namespace Killcraft
 
         private bool mcDisabled, toggleRefused;
         private float toggleNotice;
+
+        // ---- for a duel (Duels.Duel) ----
+
+        internal int Mode => CurrentMode;
+
+        // Minecraft's player is where V1 is and moves it.
+        internal bool Puppet => puppet;
+
+        internal void DuelMode(int mode)
+        {
+            NewMovement nm = Find<NewMovement>();
+            if (nm == null || mode == CurrentMode)
+            {
+                if (nm == null)
+                {
+                    // (Between levels: only what the next one starts in.)
+                    hybrid = mode == ModeMenu.Hybrid;
+                    mcDisabled = mode != ModeMenu.Minecraft;
+                }
+                return;
+            }
+            SetBuilding(false);
+            SetMode(mode, nm);
+            toggleNotice = 0f;
+        }
+
+        // V1 to a place (its feet) and facing a way, and Minecraft's player with it: as ULTRAKILL's own
+        // checkpoints move V1, and for a Steve who just died what Respawn does.
+        internal void DuelPlace(NewMovement nm, Vector3 feet, float yaw)
+        {
+            Vector3 root = feet + Vector3.up * (Coords.FeetBelowRoot + 0.02f);
+            nm.transform.position = root;
+            nm.rb.position = root;
+            if (!nm.rb.isKinematic)
+            {
+                nm.rb.velocity = Vector3.zero;
+            }
+            nm.cc.rotationX = 0f;
+            nm.cc.rotationY = yaw;
+            Combat.OwnedDeath = false;
+            teleportPending = true;
+            haveLastSet = false;
+        }
 
         private int CurrentMode => hybrid ? ModeMenu.Hybrid : mcDisabled ? ModeMenu.Ultrakill : ModeMenu.Minecraft;
 

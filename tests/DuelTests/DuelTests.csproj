@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The duel's rules, messages, arena layout and direct connection, outside the game (no ULTRAKILL
+       needed). In tests/DuelTests: dotnet run -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\Duel\DuelWire.cs" />
+    <Compile Include="..\..\src\Duel\DuelMatch.cs" />
+    <Compile Include="..\..\src\Duel\DuelRules.cs" />
+    <Compile Include="..\..\src\Duel\DuelLayout.cs" />
+    <Compile Include="..\..\src\Duel\DuelLink.cs" />
+  </ItemGroup>
+</Project>

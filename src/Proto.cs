@@ -72,7 +72,10 @@ namespace Killcraft
         // The skull in Minecraft's hand (ULTRAKILL's ItemType, or 0).
         public const uint EvKcUltrakillMoves = 100, EvKcUltrakillStop = 101, EvKcTerminal = 102, EvKcHeldSelected = 103,
             EvKcFollowerHurt = 104,
-            EvKcDimension = 105;  // which world Minecraft's player is really in (A: 1 the Nether)  // Minecraft off: what would have hurt Minecraft's following player (A)
+            EvKcDimension = 105,  // which world Minecraft's player is really in (A: 1 the Nether)  // Minecraft off: what would have hurt Minecraft's following player (A)
+            // In a duel: Minecraft's player (A health, 1 full; B the held item's number; flags 1 blocking,
+            // 2 gliding), and that the other player's mannequin is there.
+            EvKcDuelSelf = 106, EvKcDuelRival = 107;
         public const uint HitCritical = 1, HitProjectile = 2, HitSweep = 4, HitFire = 8;
 
         // Collision ring (host -> MC)

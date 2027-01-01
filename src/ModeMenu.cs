@@ -170,15 +170,7 @@ namespace Killcraft
                 return;
             }
             Font font = UiFont();
-            root = new GameObject("UltraCraft mode menu");
-            Object.DontDestroyOnLoad(root);
-            var canvas = root.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 32010;
-            var scaler = root.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            root = NewCanvas("UltraCraft mode menu", 32010);
 
             Image backdrop = NewImage(root.transform, "backdrop", new Color(0f, 0f, 0f, 0.78f));
             Stretch(backdrop.rectTransform);
@@ -211,6 +203,8 @@ namespace Killcraft
 
             Label(panel, "CLICK OR PRESS 1  2  3     ← →  + ENTER     " + Plugin.ToggleKey.Value.ToUpperInvariant() + " / ESC  CLOSE",
                 font, 24, new Color(0.6f, 0.6f, 0.6f), new Vector2(0, -330), new Vector2(1300, 40), TextAnchor.MiddleCenter);
+            Label(panel, Plugin.DuelKey.Value.ToUpperInvariant() + "  DUEL A FRIEND: V1 AGAINST STEVE",
+                font, 24, new Color(0.6f, 0.6f, 0.6f), new Vector2(0, -375), new Vector2(1300, 40), TextAnchor.MiddleCenter);
             root.SetActive(false);
         }
 
@@ -243,7 +237,22 @@ namespace Killcraft
             return card;
         }
 
-        private static Image NewImage(Transform parent, string name, Color c)
+        // A full-screen canvas of ULTRA-CRAFT's own, laid out for 1920x1080 (also the duel's menu and HUD).
+        internal static GameObject NewCanvas(string name, int order)
+        {
+            var go = new GameObject(name);
+            Object.DontDestroyOnLoad(go);
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = order;
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            return go;
+        }
+
+        internal static Image NewImage(Transform parent, string name, Color c)
         {
             var img = new GameObject(name, typeof(RectTransform)).AddComponent<Image>();
             img.transform.SetParent(parent, false);
@@ -252,7 +261,7 @@ namespace Killcraft
             return img;
         }
 
-        private static void Stretch(RectTransform r, float inset = 0f)
+        internal static void Stretch(RectTransform r, float inset = 0f)
         {
             r.anchorMin = Vector2.zero;
             r.anchorMax = Vector2.one;
@@ -260,7 +269,7 @@ namespace Killcraft
             r.offsetMax = new Vector2(-inset, -inset);
         }
 
-        private static Text Label(Transform parent, string text, Font font, int size, Color c, Vector2 at, Vector2 box, TextAnchor anchor)
+        internal static Text Label(Transform parent, string text, Font font, int size, Color c, Vector2 at, Vector2 box, TextAnchor anchor)
         {
             var t = new GameObject("text", typeof(RectTransform)).AddComponent<Text>();
             t.transform.SetParent(parent, false);

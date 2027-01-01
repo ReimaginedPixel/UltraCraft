@@ -314,7 +314,7 @@ namespace Killcraft
             return true;
         }
 
-        private static Shader FindShader(params string[] names)
+        internal static Shader FindShader(params string[] names)
         {
             foreach (string name in names)
             {

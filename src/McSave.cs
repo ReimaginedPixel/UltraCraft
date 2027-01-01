@@ -16,6 +16,43 @@ namespace Killcraft
     {
         private const string KitStamp = "killcraft-tnt-kit.txt";
 
+        private static string playerData;
+
+        // The Minecraft account playing here (the newest player saved in the world), as its 16 bytes: a
+        // duel shows the other player's Steve with their own skin. None before Minecraft's first session.
+        internal static byte[] PlayerId()
+        {
+            try
+            {
+                string newest = null;
+                DateTime at = DateTime.MinValue;
+                foreach (string file in playerData != null && Directory.Exists(playerData) ? Directory.GetFiles(playerData, "*.dat") : Array.Empty<string>())
+                {
+                    DateTime written = File.GetLastWriteTimeUtc(file);
+                    string name = Path.GetFileNameWithoutExtension(file).Replace("-", "");
+                    if (written > at && name.Length == 32 && Guid.TryParseExact(name, "N", out _))
+                    {
+                        at = written;
+                        newest = name;
+                    }
+                }
+                if (newest != null)
+                {
+                    var id = new byte[16];
+                    for (int i = 0; i < 16; i++)
+                    {
+                        id[i] = Convert.ToByte(newest.Substring(i * 2, 2), 16);
+                    }
+                    return id;
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogDebug($"duel: whose Minecraft this is: {e.Message}");
+            }
+            return Array.Empty<byte>();
+        }
+
         public static void Prepare(string installDir)
         {
             string game = Path.Combine(installDir, "Prism", "instances", "SkyCraft", ".minecraft");
@@ -39,6 +76,7 @@ namespace Killcraft
                 Plugin.Log.LogWarning($"Minecraft: couldn't set the Discord status: {e.Message}");
             }
             string world = Path.Combine(game, "saves", "SkyCraft");
+            playerData = Path.Combine(world, "players", "data");
             if (!Directory.Exists(world))
             {
                 return;  // made on Minecraft's first start; fixed on the next
@@ -589,6 +627,10 @@ namespace Killcraft
                     "execute store result score #mx killcraft_chase run data get entity @s Pos[0] 1000\n" +
                     "execute store result score #mz killcraft_chase run data get entity @s Pos[2] 1000\n" +
                     "kill @s\n",
+                // A duel (src/Duel): Minecraft's half of the arena, run at its middle, and Steve's things,
+                // run as the player at every round's start. Run by Killcraft's mod when asked (mcmod's Duel).
+                ["data/killcraft/function/duel/arena.mcfunction"] = Duels.DuelLayout.ArenaFunction(),
+                ["data/killcraft/function/duel/steve_kit.mcfunction"] = Duels.DuelLayout.KitFunction(),
                 ["data/killcraft/function/provoke.mcfunction"] =
                     $"damage @s 0 minecraft:generic by {standIn}\n" +
                     "tag @s add killcraft_provoked\n",
