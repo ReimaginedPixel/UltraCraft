@@ -9,7 +9,7 @@ namespace Killcraft
 {
     // (Killcraft's plugin id, a newer version: BepInEx loads ULTRA-CRAFT instead of a Killcraft left installed,
     // and the settings stay in dev.killcraft.cfg.)
-    [BepInPlugin("dev.killcraft", "UltraCraft", "2.0.0")]
+    [BepInPlugin("dev.killcraft", "UltraCraft", "2.1.0")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -43,6 +43,16 @@ namespace Killcraft
         internal static ConfigEntry<bool> DamageByDifficulty;
         internal static ConfigEntry<float> BossDamage;
         internal static ConfigEntry<bool> BossesPierceArmour;
+        internal static ConfigEntry<string> DuelKey;
+        internal static ConfigEntry<string> DuelAddress;
+        internal static ConfigEntry<int> DuelFirstTo;
+        internal static ConfigEntry<bool> DuelSwapEachRound;
+        internal static ConfigEntry<float> DuelV1Damage;
+        internal static ConfigEntry<float> DuelSteveDamage;
+        internal static ConfigEntry<float> DuelMaxHit;
+        internal static ConfigEntry<float> DuelHeal;
+        internal static ConfigEntry<float> DuelHealNear;
+        internal static ConfigEntry<float> DuelHealFar;
 
         private void Awake()
         {
@@ -109,9 +119,29 @@ namespace Killcraft
                 "How dark Minecraft's hand, player and mobs get with no ULTRAKILL light on them (0 black, 1 never darker).");
             LightStrength = Config.Bind("Lighting", "Strength", 1.0f,
                 "How strongly ULTRAKILL's light counts: higher reaches full brightness under dimmer lights.");
+            DuelKey = Config.Bind("Duel", "DuelKey", "F10",
+                "Key that opens the duel menu (V1 against Steve, with a friend): in a level, or on ULTRAKILL's main menu. A Unity Input System key name.");
+            DuelFirstTo = Config.Bind("Duel", "FirstTo", 5,
+                new ConfigDescription("Rounds to win a match. The host's counts.", new AcceptableValueRange<int>(1, 50)));
+            DuelSwapEachRound = Config.Bind("Duel", "SwapEachRound", false,
+                "Swap who is V1 and who is Steve after every round (not after a draw). Off: you swap in the menu, before a match. The host's counts.");
+            DuelV1Damage = Config.Bind("Duel", "V1Damage", 18f,
+                "How hard V1's weapons hit Steve, for one revolver shot's worth of ULTRAKILL damage, before armour (5 is half a heart). Steve's own setting counts when Steve is hit: agree on one.");
+            DuelSteveDamage = Config.Bind("Duel", "SteveDamage", 3.5f,
+                "How much of V1's 100 health each point of Minecraft damage takes (a diamond sword does 7). V1's own setting counts when V1 is hit: agree on one.");
+            DuelMaxHit = Config.Bind("Duel", "MaxHitOnV1", 90f,
+                "The most one of Steve's hits takes off V1, however high the mace falls from. 100 or more: a mace from high up kills at once.");
+            DuelHeal = Config.Bind("Duel", "V1Heal", 10f,
+                "How much V1 heals off Steve's blood for one revolver shot's worth of damage, when it's close.");
+            DuelHealNear = Config.Bind("Duel", "V1HealFullWithin", 6f, "V1 heals all of that within so many blocks of Steve...");
+            DuelHealFar = Config.Bind("Duel", "V1HealNoneBeyond", 14f, "... and nothing from this many on (less and less in between).");
+            DuelAddress = Config.Bind("Duel", "LastAddress", "",
+                "The address last joined directly (without Steam). With a port behind it (:12345), hosting directly uses that port too.");
             Diagnostics = Config.Bind("Debug", "Diagnostics", false, "Extra logging (collision sources, timings).");
 
-            new Harmony("dev.ultracraft").PatchAll(typeof(Plugin).Assembly);
+            var harmony = new Harmony("dev.ultracraft");
+            harmony.PatchAll(typeof(Plugin).Assembly);
+            Duels.DuelPatches.Apply(harmony);
 
             EnsureHost();
             // ULTRAKILL's scene loader disables every script that isn't in the DontDestroyOnLoad

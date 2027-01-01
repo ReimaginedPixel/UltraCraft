@@ -50,6 +50,25 @@ A real Minecraft runs hidden in the background (SkyCraft's mod plus Killcraft's 
 | **Minecraft** | Your Minecraft player: Minecraft's movement, health, hunger, armour and inventory | Has V1. **F5** is third person |
 | **ULTRAKILL** | Plain V1 | Waits in the background, following you around |
 
+## Duels: V1 against Steve
+
+Fight a friend online, one of you as V1 and the other as Steve, in one arena: half ULTRAKILL, half Minecraft. **F10** opens the duel menu, in a level or on ULTRAKILL's main menu.
+
+1. Both of you need the same version of ULTRA-CRAFT, with its Minecraft set up and signed in.
+2. One presses **Invite a friend** and picks the other in Steam's overlay. The other accepts the invite with ULTRAKILL running. Without Steam, on the same network or over a VPN, one presses **Host** and the other types in that address and presses **Join** (TCP port 27517).
+3. See who is who, **Swap sides** if you like, and both press **Ready**. First to 5 rounds. After the match, swap and go again.
+
+| | V1 | Steve |
+|---|---|---|
+| **Has** | Every ULTRAKILL weapon, whatever your save has bought | A mace (Density, Wind Burst), wind charges, ender pearls, an elytra and rockets, a sword, a bow, a trident, golden apples, a shield and diamond armour |
+| **Stays alive by** | Healing off Steve's blood up close: full within 6 blocks, nothing beyond 14. Dashing dodges every hit | Blocking: what the shield stops doesn't heal V1. Golden apples |
+| **Kills with** | Damage that never stops | A mace from high up: up to 90 of V1's 100 health in one hit |
+
+- Everything you see of the other player comes from your own games: ULTRAKILL's own V1 model, and a Minecraft mannequin with your friend's skin.
+- Steve gets the duel's kit every round, and your own inventory and game mode come back when the duel is over.
+- In a duel ULTRAKILL's pause menu doesn't pause: the other player's game goes on.
+- How hard everyone hits is in the settings (`[Duel]`). Whoever gets hit uses their own, so agree on them.
+
 ## Everything from Killcraft
 
 - Minecraft movement and physics on ULTRAKILL's level geometry (walls, floors, slopes, doors).
@@ -101,6 +120,7 @@ Minecraft's own controls (WASD, space, shift, mouse buttons, 1-9, E for the inve
 |---|---|
 | **F9** | The mode menu: Hybrid, Minecraft or ULTRAKILL (if it does nothing, check your keyboard's Fn lock, or pick another key with `ToggleMinecraft`) |
 | **X** | Hybrid: Minecraft's hotbar out (guns away), and back (`BuildKey`) |
+| **F10** | The duel menu: V1 against Steve, with a friend (`DuelKey`) |
 | **F5** | Third person (behind you, then in front, then back to first person) |
 | **O** | Minecraft's menu (options, ...) |
 | **Esc** | ULTRAKILL's pause menu, which pauses Minecraft too and mutes its sound (or closes an open Minecraft screen) |
@@ -134,6 +154,13 @@ Minecraft's own controls (WASD, space, shift, mouse buttons, 1-9, E for the inve
 | `Darkest` | `0.35` | How dark those get with no ULTRAKILL light on them (0 black, 1 never darker) |
 | `Strength` | `1.0` | How strongly ULTRAKILL's light counts (higher: full brightness under dimmer lights) |
 | `UnitsPerBlock` | `2` | ULTRAKILL units per Minecraft block (2 makes the Minecraft player about V1's height) |
+| `DuelKey` | `F10` | The key that opens the duel menu |
+| `FirstTo` | `5` | Duels: rounds to win a match (the host's counts) |
+| `SwapEachRound` | `false` | Duels: swap V1 and Steve after every round (the host's counts) |
+| `V1Damage` | `18` | Duels: Minecraft damage to Steve for a revolver shot's worth, before armour |
+| `SteveDamage` | `3.5` | Duels: how much of V1's 100 health each point of Minecraft damage takes |
+| `MaxHitOnV1` | `90` | Duels: the most one of Steve's hits takes (100: a high mace hit kills at once) |
+| `V1Heal`, `V1HealFullWithin`, `V1HealNoneBeyond` | `10`, `6`, `14` | Duels: what V1 heals for a revolver shot's worth of damage, and from how many blocks away |
 | `StartWithUltrakill` | `true` | Start Minecraft when ULTRAKILL starts |
 | `ApplicationId` | (empty) | Your Discord status: empty shows Killcraft's ("Playing ULTRAKILL as a Minecraft player"), `skycraft` SkyCraft's own, `0` none |
 
@@ -154,6 +181,8 @@ Minecraft's own controls (WASD, space, shift, mouse buttons, 1-9, E for the inve
 - Zombies, skeletons and other mobs that burn in daylight don't catch fire at all (ULTRAKILL's levels are in Minecraft daylight).
 - Minecraft can't plan mob paths over ULTRAKILL's levels, so ULTRA-CRAFT walks fighting mobs straight at their enemy: they can't find their way around walls or up to other floors. The warden, piglins, hoglins and breezes aren't walked (only set on the enemy).
 - Items held by mobs (a skeleton's bow) can show white.
+- Duels: two players, one arena. Blocks aren't shared between the two games, so Steve can't place or break any there.
+- Duels: each game decides what its own player hit, so with a slow connection you can be hit just after you got behind cover.
 
 ## Building from source
 
@@ -174,7 +203,13 @@ gradlew build
 
 The build copies `mcmod/build/libs/killcraft-mc-*.jar` next to `UltraCraft.dll` as `killcraft-mc.jar`, and ULTRA-CRAFT puts it into Minecraft's mods folder when it starts.
 
-The code (its namespace is still `Killcraft`): `ModeMenu.cs` is the F9 menu, `UkLighting.cs` lights Minecraft's things with ULTRAKILL's lights, `Link.cs`/`Proto.cs` speak SkyCraft's shared-memory protocol, `Host.cs` hands V1 to Minecraft and back, `Collision.cs` streams ULTRAKILL's level geometry to Minecraft, `Combat.cs` mirrors enemies and applies hits, `WorldRender.cs` draws Minecraft's blocks, items and entities, `Overlay.cs` shows Minecraft's HUD, `InputForward.cs` sends the keyboard and mouse to Minecraft, `Nether.cs` makes ULTRAKILL look like the Nether while you're there, `NetherWorld.cs` gives the Nether's terrain collision, a navmesh and ULTRAKILL enemies, `McAudio.cs` mutes Minecraft while paused, `McSave.cs` prepares Minecraft's world (and writes Killcraft's data pack) before it starts, `HeldItems.cs` puts ULTRAKILL's skulls in Minecraft's inventory, `SmileOs.cs` stands ULTRAKILL's shop on SMILEOS blocks, `Destruction.cs` and `MobHits.cs` take ULTRAKILL's weapons to Minecraft's blocks and mobs, and `mcmod/` is Killcraft's Minecraft mod (the potion, the SMILEOS block, the skulls, and Minecraft's side of all that).
+The code (its namespace is still `Killcraft`): `ModeMenu.cs` is the F9 menu, `UkLighting.cs` lights Minecraft's things with ULTRAKILL's lights, `Link.cs`/`Proto.cs` speak SkyCraft's shared-memory protocol, `Host.cs` hands V1 to Minecraft and back, `Collision.cs` streams ULTRAKILL's level geometry to Minecraft, `Combat.cs` mirrors enemies and applies hits, `WorldRender.cs` draws Minecraft's blocks, items and entities, `Overlay.cs` shows Minecraft's HUD, `InputForward.cs` sends the keyboard and mouse to Minecraft, `Nether.cs` makes ULTRAKILL look like the Nether while you're there, `NetherWorld.cs` gives the Nether's terrain collision, a navmesh and ULTRAKILL enemies, `McAudio.cs` mutes Minecraft while paused, `McSave.cs` prepares Minecraft's world (and writes Killcraft's data pack) before it starts, `Duel/` is the duels (`Duel.cs` runs them, `DuelMatch.cs` and `DuelRules.cs` are the rules, `DuelWire.cs` is what the two games send each other), `HeldItems.cs` puts ULTRAKILL's skulls in Minecraft's inventory, `SmileOs.cs` stands ULTRAKILL's shop on SMILEOS blocks, `Destruction.cs` and `MobHits.cs` take ULTRAKILL's weapons to Minecraft's blocks and mobs, and `mcmod/` is Killcraft's Minecraft mod (the potion, the SMILEOS block, the skulls, and Minecraft's side of all that).
+
+The duel's rules, messages and direct connection have tests that need neither game:
+
+```
+dotnet run --project tests/DuelTests -c Release
+```
 
 ## Credits
 

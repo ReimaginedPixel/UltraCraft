@@ -62,7 +62,7 @@ namespace Killcraft
 
         // Esc closes an open Minecraft screen instead of pausing ULTRAKILL.
         [HarmonyPatch(typeof(OptionsManager), "Update"), HarmonyPrefix]
-        private static bool OptionsUpdate() => !(HandsAreMinecrafts && McScreenOpen) && !ModeMenu.IsOpen && !DeathScreen.IsOpen;  // (Esc closes the mode menu)
+        private static bool OptionsUpdate() => !(HandsAreMinecrafts && McScreenOpen) && !ModeMenu.IsOpen && !DeathScreen.IsOpen && !Duels.DuelMenu.IsOpen;  // (Esc closes the mode menu)
 
         // With a Minecraft screen open the mouse moves Minecraft's cursor, not the view.
         [HarmonyPatch(typeof(CameraController), "LateUpdate"), HarmonyPrefix]

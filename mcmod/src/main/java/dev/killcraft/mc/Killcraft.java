@@ -1,6 +1,7 @@
 package dev.killcraft.mc;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -51,6 +52,8 @@ public final class Killcraft implements ModInitializer {
 	public static final int EV_HELD_SELECTED = 103;   // the skull in the player's hand (ULTRAKILL's ItemType), or 0
 	public static final int EV_FOLLOWER_HURT = 104;   // ULTRAKILL has V1: what would have hurt Minecraft's player (a), for V1
 	public static final int EV_DIMENSION = 105;      // which world the player is really in (a: 1 the Nether)
+	public static final int EV_DUEL_SELF = 106;      // in a duel: the player's health (a, 1 full), held item (b), blocking 1 | gliding 2 (flags)
+	public static final int EV_DUEL_RIVAL = 107;     // in a duel: the other player's mannequin is there
 
 	/** How long a Potion of ULTRAKILL lasts, in ticks. */
 	public static final int POTION_TICKS = 2 * 60 * 20;
@@ -111,6 +114,7 @@ public final class Killcraft implements ModInitializer {
 			.build());
 
 		ServerTickEvents.END_SERVER_TICK.register(Killcraft::tick);
+		ServerLifecycleEvents.SERVER_STOPPING.register(Duel::stopping);
 		// While ULTRAKILL has V1, Minecraft's player only follows it about: what would hurt it (mobs,
 		// lava, fire, falling into the void) hurts V1 instead.
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
@@ -154,6 +158,7 @@ public final class Killcraft implements ModInitializer {
 		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
 			HeldItems.tick(player, ticks, ACTORS);
 			Destruction.tick(player, ACTORS);
+			Duel.tick(player, ticks, ACTORS);
 			following = HeldItems.following(ACTORS);
 			if (ticks % 5 == 0) {
 				Link.push(EV_DIMENSION, player.level().dimension() == net.minecraft.world.level.Level.NETHER ? 1 : 0, 0, 0, 0, 0);
